@@ -1,0 +1,30 @@
+{
+  "warehouse_500k": {
+    "db_path": "F:\\1play\\jaifen\\data\\warehouse.duckdb",
+    "ods_rows": 500000,
+    "dwd_rows": 494259,
+    "dws_rows": 299346,
+    "dirty_rows_filtered": 5741,
+    "dirty_rate_pct": 1.15,
+    "gmv_reconciled": true,
+    "total_gmv": 10706030.52,
+    "build_elapsed_ms": 719.65
+  },
+  "text_to_sql": {
+    "queries_tested": 5,
+    "avg_latency_ms": 27.44,
+    "p95_latency_ms": 30.09,
+    "injection_block_rate_pct": 100.0
+  },
+  "rag_10k_chunks": {
+    "total_chunks": 10000,
+    "index_build_ms": 5214.73,
+    "cold_p50_ms": 29.31,
+    "cold_p95_ms": 36.53,
+    "avg_bm25_ms": 25.77,
+    "avg_dense_faiss_ms": 0.94,
+    "avg_rerank_ms": 3.45,
+    "cache_hit_avg_ms": 0.0019,
+    "ood_abstention_rate_pct": 100.0
+  }
+}

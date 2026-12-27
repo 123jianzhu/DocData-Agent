@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+data/warehouse.duckdb
+data/warehouse.duckdb.wal
+data/index_manifest.json
+.idea/
+.vscode/
+*.log
+docs/resume_v2_draft.md
+docs/*简历*
+scripts/gen_resume_docx.py
+
