@@ -3,7 +3,7 @@
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-SSE%20Streaming-009688.svg)](https://fastapi.tiangolo.com/)
 [![DuckDB](https://img.shields.io/badge/DuckDB-ODS%20to%20ADS-FFF000.svg)](https://duckdb.org/)
-[![Tests](https://img.shields.io/badge/Tests-11%2F11%20Passing-brightgreen.svg)](tests/test_all.py)
+[![CI Tests](https://github.com/123jianzhu/DocData-Agent/actions/workflows/ci.yml/badge.svg)](https://github.com/123jianzhu/DocData-Agent/actions/workflows/ci.yml)
 
 面向 **AI 数据工程 / 大模型应用开发 / 大数据数仓** 场景的端到端双引擎智能分析平台，同时打通 **非结构化文档知识库问答（Hybrid RAG）** 与 **结构化离线数仓自然语言查数（Text-to-SQL Agent）**。
 
@@ -12,30 +12,30 @@
 ## 系统架构
 
 ```mermaid
-flowchart LR
+flowchart TD
     subgraph ETL["1. AI 数据清洗与增量同步层"]
-        A1["多源文档 (HTML/TXT/MD/DOCX)"] --> A2["正则/实体/噪声清洗"]
+        A1["多源文档 (HTML / TXT / MD / DOCX)"] --> A2["正则/HTML实体/噪声清洗"]
         A2 --> A3["64位 SimHash 近似去重"]
-        A3 --> A4["MD5 增量清单 Diff"]
+        A3 --> A4["MD5 增量清单 Diff (added/modified/deleted)"]
     end
 
     subgraph RAG["2. 生产级混合检索 RAG 引擎"]
-        A4 --> R1["BM25 稀疏召回 (Top-20)"]
-        A4 --> R2["FAISS 稠密召回 (Top-20)"]
-        R1 --> R3["RRF 倒数排名融合"]
-        R2 --> R3
+        R1["BM25 稀疏召回 (Top-20)"] --> R3["RRF 倒数排名融合"]
+        R2["FAISS 稠密召回 (Top-20)"] --> R3
         R3 --> R4["精排截断 (Top-5) + 低分拒答防幻觉"]
-        R4 --> R5["LRU 查询缓存 + 延迟埋点"]
+        R4 --> R5["LRU 查询缓存 + 分阶段延迟埋点"]
     end
 
     subgraph DW["3. DuckDB 四层数仓与 Text-to-SQL Agent"]
-        D1["ODS 50万行原始行为日志"] --> D2["DWD 去重/脏数据清洗明细"]
+        D1["ODS 50万行原始行为日志"] --> D2["DWD 去重与脏数据清洗明细"]
         D2 --> D3["DWS 用户日汇总宽表"]
         D3 --> D4["ADS 5张窗口函数指标表"]
-        D4 --> S1["Schema Linking + 只读 SQL 安全校验"]
+        D4 --> S1["Schema Linking + 只读 SQL 安全护栏"]
         S1 --> S2["报错自修复重试 Loop"]
     end
 
+    A4 --> R1
+    A4 --> R2
     R5 --> API["4. FastAPI 异步后端 + SSE 流式输出"]
     S2 --> API
 ```
