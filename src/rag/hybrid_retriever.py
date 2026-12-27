@@ -411,8 +411,7 @@ class HybridRAGEngine:
 
     @staticmethod
     def _generate_with_ollama(question: str, hits: List[RetrievedHit]) -> str:
-        import json
-        import urllib.request
+        from src.rag.ollama_client import ollama_generate
 
         context = "\n\n".join(
             f"[{i}] (来源: {h.chunk.source})\n{h.chunk.text}"
@@ -423,13 +422,4 @@ class HybridRAGEngine:
             "若资料不足请明确说明未找到相关信息。\n\n"
             f"【参考资料】：\n{context}\n\n【问题】：{question}\n【回答】："
         )
-        payload = json.dumps(
-            {"model": os.getenv("OLLAMA_MODEL", "qwen2.5:7b"), "prompt": prompt, "stream": False}
-        ).encode("utf-8")
-        req = urllib.request.Request(
-            "http://127.0.0.1:11434/api/generate",
-            data=payload,
-            headers={"Content-Type": "application/json"},
-        )
-        with urllib.request.urlopen(req, timeout=45) as resp:
-            return json.loads(resp.read().decode("utf-8")).get("response", "").strip()
+        return ollama_generate(prompt, temperature=0.3, timeout=45)

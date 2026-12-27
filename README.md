@@ -49,6 +49,7 @@ flowchart TD
 | **文档 ETL 与去重** | 含 HTML/零宽字符/改版副本的多源文档 | 近似改版文档 SimHash 海明距离 **`1`**，无关文档 **`28`**；二次无变动同步零重算 |
 | **混合检索 RAG 引擎** | **10,000 切块**（FAISS FlatIP + BM25 + RRF + 精排） | 冷查询 **P50 = `29.31 ms` / P95 = `36.53 ms`**（FAISS `0.94 ms`）；缓存命中 **`0.002 ms`**；域外问题拒答率 **`100%`** |
 | **DuckDB 四层数仓** | **500,000 行**电商行为日志（ODS→DWD→DWS→ADS） | 全量构建 + 5 张窗口函数指标表仅 **`719.65 ms`**；自动清洗脏数据 **`5,741` 行（1.15%）**；跨层 GMV 对账 **100% 一致** |
+| **本地 LLM 推理调优** | RTX 4060 8GB + `Qwen2.5-7B`（97 题消融 + 50 题端到端） | 混合检索+重排 **Hit@3 `0.804 → 0.918`**、**MRR `0.642 → 0.802`**；统一 `num_ctx=4096` + 显存自适应全 GPU 卸载后，**TTFT 由 `46.6s` 降至 `2.82s`（提速 16 倍）**，总耗时 **`7.05s`** |
 | **Text-to-SQL Agent** | 5 类窗口函数分析查询 + 5 类注入攻击样本 | 查询平均耗时 **`27.44 ms`**（P95 = `30.09 ms`）；SQL 删表/堆叠注入拦截率 **`100%`**；语法/列名错误自动自修复 |
 
 ---
@@ -64,8 +65,9 @@ flowchart TD
    - [src/dw/build_warehouse.py](src/dw/build_warehouse.py)：在 DuckDB 中完整落地 `ODS → DWD → DWS → ADS`，覆盖 `LAG` 环比、`DENSE_RANK` 类目 Top-N、`NTILE(4)` RFM 用户价值分层、`MIN() OVER` 群组留存、`dt - ROW_NUMBER()` 最长连续活跃天数，以及跨层 GMV 数据质量对账。
 4. **安全可控的 Text-to-SQL Agent**：
    - [src/agent/sql_agent.py](src/agent/sql_agent.py)：内置只读 SQL 安全护栏（拦截 `DROP/DELETE/UPDATE/COPY` 及多语句 `;` 注入、自动补齐 `LIMIT`）与 **DuckDB 报错自修复重试循环**，支持无缝对接本地 Ollama（`qwen2.5:7b`）。
-5. **FastAPI 异步与 SSE 流式服务**：
-   - [src/api/server.py](src/api/server.py)：提供 `/health`、`/api/v1/etl/sync`、`/api/v1/rag/query`、`/api/v1/rag/stream`（SSE 流式推送 `meta / token / done` 事件）与 `/api/v1/sql/ask`。
+5. **低资源 Ollama 本地推理封装与 FastAPI SSE 服务**：
+   - [src/rag/ollama_client.py](src/rag/ollama_client.py)：全局统一 `num_ctx=4096` 防止 Ollama 模型反复重载，结合 `/api/ps` 自身显存回算实现显存自适应 GPU 卸载；
+   - [src/api/server.py](src/api/server.py) & [src/api/ui.html](src/api/ui.html)：提供中文双引擎可视化界面（`/`）与 `/health`、`/api/v1/etl/sync`、`/api/v1/rag/query`、`/api/v1/rag/stream`（SSE 流式）、`/api/v1/sql/ask` 异步接口。
 
 ---
 

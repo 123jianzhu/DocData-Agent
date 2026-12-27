@@ -143,6 +143,8 @@ class TextToSQLAgent:
         return None
 
     def _ollama_generate_sql(self, question: str, prev_error: Optional[str] = None) -> str:
+        from src.rag.ollama_client import ollama_generate
+
         repair_hint = (
             f"\n上一次生成的 SQL 执行报错如下，请修正列名或语法后重新输出纯 SQL：\n{prev_error}\n"
             if prev_error
@@ -155,16 +157,7 @@ class TextToSQLAgent:
             f"{repair_hint}\n"
             f"【用户问题】：{question}\nSQL："
         )
-        payload = json.dumps(
-            {"model": os.getenv("OLLAMA_MODEL", "qwen2.5:7b"), "prompt": prompt, "stream": False}
-        ).encode("utf-8")
-        req = urllib.request.Request(
-            "http://127.0.0.1:11434/api/generate",
-            data=payload,
-            headers={"Content-Type": "application/json"},
-        )
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            return json.loads(resp.read().decode("utf-8")).get("response", "").strip()
+        return ollama_generate(prompt, temperature=0.1, num_predict=256, timeout=30)
 
     def ask(self, question: str) -> SQLAgentResult:
         t0 = time.perf_counter()
