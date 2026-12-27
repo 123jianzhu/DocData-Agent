@@ -233,7 +233,11 @@
       </div>
 
       <div>
-        <div class="panel-title">3. 数据运维操作</div>
+        <div class="panel-title">3. 模型与数据运维</div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:#334155;margin-bottom:10px;cursor:pointer;background:#f8fafc;padding:8px 10px;border-radius:8px;border:1px solid #e2e8f0;">
+          <input type="checkbox" id="use-ollama-toggle" />
+          <span>🤖 启用本地 Ollama (Qwen2.5-7B)</span>
+        </label>
         <button class="sync-btn" onclick="runSync()" style="width:100%">🔄 触发 MD5 增量同步与去重</button>
       </div>
 
@@ -327,12 +331,13 @@
     }
 
     async function runRagStream(q) {
-      const botDiv = appendMsg("bot", "<span style='color:#64748b'>正在混合检索并流式生成...</span>");
+      const useLlm = document.getElementById("use-ollama-toggle").checked;
+      const botDiv = appendMsg("bot", `<span style='color:#64748b'>${useLlm ? "正在混合检索并调用本地 Qwen2.5-7B 生成..." : "正在混合检索并流式生成..."}</span>`);
       try {
         const resp = await fetch("/api/v1/rag/stream", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question: q, use_llm: false })
+          body: JSON.stringify({ question: q, use_llm: useLlm })
         });
         const reader = resp.body.getReader();
         const decoder = new TextDecoder("utf-8");
@@ -386,12 +391,13 @@
     }
 
     async function runSqlAsk(q) {
-      const botDiv = appendMsg("bot", "<span style='color:#64748b'>正在生成只读 SQL 并查询 DuckDB 数仓...</span>");
+      const useOllama = document.getElementById("use-ollama-toggle").checked;
+      const botDiv = appendMsg("bot", `<span style='color:#64748b'>${useOllama ? "正在调用本地 Qwen2.5-7B 动态生成 SQL 并查询数仓..." : "正在生成只读 SQL 并查询 DuckDB 数仓..."}</span>`);
       try {
         const resp = await fetch("/api/v1/sql/ask", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question: q, use_ollama: false })
+          body: JSON.stringify({ question: q, use_ollama: useOllama })
         });
         const data = await resp.json();
         let html = `<div><b>${escapeHtml(data.summary)}</b></div>`;
