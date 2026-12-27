@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI
-from fastapi.responses import StreamingResponse
+from fastapi.responses import HTMLResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from src.agent.sql_agent import TextToSQLAgent
@@ -58,6 +58,12 @@ def create_app(
 
     app.state.rag_engine = rag_engine
     app.state.sql_agent = sql_agent
+
+    ui_path = Path(__file__).resolve().parent / "ui.html"
+
+    @app.get("/", response_class=HTMLResponse, include_in_schema=False)
+    async def index_page():
+        return HTMLResponse(ui_path.read_text(encoding="utf-8"))
 
     @app.get("/health")
     async def health():

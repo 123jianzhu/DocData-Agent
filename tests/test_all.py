@@ -135,6 +135,10 @@ class TestDocDataAgentEndToEnd(unittest.TestCase):
         )
         client = TestClient(app)
 
+        r_ui = client.get("/")
+        self.assertEqual(r_ui.status_code, 200)
+        self.assertIn("DocData-Agent", r_ui.text)
+
         r_health = client.get("/health")
         self.assertEqual(r_health.status_code, 200)
         self.assertTrue(r_health.json()["warehouse_ready"])

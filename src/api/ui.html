@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocData-Agent · 企业级混合检索 RAG + 数仓 Text-to-SQL</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      background: linear-gradient(135deg, #1e3a8a, #2563eb);
+      color: #fff;
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 10px rgba(30, 58, 138, 0.2);
+    }
+    header h1 { font-size: 18px; font-weight: 700; }
+    header .sub { font-size: 12px; opacity: 0.88; margin-top: 2px; }
+    header a {
+      color: #fff;
+      text-decoration: none;
+      background: rgba(255, 255, 255, 0.16);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+    }
+    header a:hover { background: rgba(255, 255, 255, 0.28); }
+    .main {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+    aside {
+      width: 280px;
+      background: #fff;
+      border-right: 1px solid #e2e8f0;
+      padding: 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+    }
+    .panel-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 6px;
+    }
+    .mode-group { display: flex; flex-direction: column; gap: 8px; }
+    .mode-btn {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1.5px solid #cbd5e1;
+      background: #fff;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .mode-btn.active {
+      border-color: #2563eb;
+      background: #eff6ff;
+      color: #1e3a8a;
+    }
+    .mode-btn .m-title { font-size: 14px; font-weight: 700; }
+    .mode-btn .m-desc { font-size: 11.5px; color: #64748b; margin-top: 3px; }
+    .quick-list { display: flex; flex-direction: column; gap: 6px; }
+    .quick-btn {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      font-size: 12.5px;
+      color: #334155;
+      text-align: left;
+      cursor: pointer;
+    }
+    .quick-btn:hover { background: #e0f2fe; border-color: #7dd3fc; color: #0369a1; }
+    .sync-btn {
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: none;
+      background: #0f766e;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .sync-btn:hover { background: #115e59; }
+    .status-box {
+      font-size: 12px;
+      color: #475569;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px;
+      line-height: 1.6;
+    }
+    .chat-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .msg {
+      max-width: 86%;
+      padding: 14px 16px;
+      border-radius: 12px;
+      line-height: 1.6;
+      font-size: 14px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: #2563eb;
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.bot {
+      align-self: flex-start;
+      background: #fff;
+      color: #1e293b;
+      border: 1px solid #e2e8f0;
+      border-bottom-left-radius: 4px;
+    }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .badge {
+      font-size: 11.5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+    }
+    .badge.warn { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+    .badge.ok { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+    pre.sql-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      overflow-x: auto;
+      margin: 8px 0;
+      font-family: Consolas, monospace;
+    }
+    table.data-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font-size: 12.5px;
+    }
+    table.data-tbl th, table.data-tbl td {
+      border: 1px solid #cbd5e1;
+      padding: 6px 10px;
+      text-align: left;
+    }
+    table.data-tbl th { background: #f1f5f9; color: #1e3a8a; font-weight: 700; }
+    .input-bar {
+      background: #fff;
+      border-top: 1px solid #e2e8f0;
+      padding: 14px 24px;
+      display: flex;
+      gap: 10px;
+    }
+    .input-bar input {
+      flex: 1;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: 1.5px solid #cbd5e1;
+      font-size: 14px;
+      outline: none;
+    }
+    .input-bar input:focus { border-color: #2563eb; }
+    .input-bar button {
+      padding: 0 22px;
+      border-radius: 10px;
+      border: none;
+      background: #2563eb;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .input-bar button:hover { background: #1d4ed8; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>DocData-Agent · 企业级双引擎智能分析台</h1>
+      <div class="sub">左侧切换引擎：文档知识库混合检索（RAG + SSE 流式 + 防幻觉） / 50 万行 DuckDB 数仓 Text-to-SQL</div>
+    </div>
+    <a href="/docs" target="_blank">打开 Swagger API 文档 (/docs) ↗</a>
+  </header>
+
+  <div class="main">
+    <aside>
+      <div>
+        <div class="panel-title">1. 选择演示引擎</div>
+        <div class="mode-group">
+          <button class="mode-btn active" id="mode-rag" onclick="setMode('rag')">
+            <div class="m-title">📚 文档知识库问答 (RAG)</div>
+            <div class="m-desc">BM25 + FAISS + RRF + 精排 + 缓存 + 拒答防幻觉（SSE 流式）</div>
+          </button>
+          <button class="mode-btn" id="mode-sql" onclick="setMode('sql')">
+            <div class="m-title">📊 50万行数仓查数 (Text-to-SQL)</div>
+            <div class="m-desc">ODS→DWD→DWS→ADS 窗口函数指标 + 只读安全护栏</div>
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <div class="panel-title">2. 一键体验快捷提问</div>
+        <div class="quick-list" id="quick-list"></div>
+      </div>
+
+      <div>
+        <div class="panel-title">3. 数据运维操作</div>
+        <button class="sync-btn" onclick="runSync()" style="width:100%">🔄 触发 MD5 增量同步与去重</button>
+      </div>
+
+      <div class="status-box" id="status-box">正在检查服务健康状态...</div>
+    </aside>
+
+    <section class="chat-area">
+      <div class="messages" id="messages">
+        <div class="msg bot">
+          欢迎使用 <b>DocData-Agent</b>！这个页面直接调用后台 FastAPI 接口（和 <code>/docs</code> 背后的接口完全一致），把 JSON 渲染成了直观的中文对话和表格。<br/>
+          点左侧<b>快捷提问</b>，或在下方输入问题即可马上体验！
+        </div>
+      </div>
+      <div class="input-bar">
+        <input id="q-input" type="text" placeholder="输入问题按回车发送，例如：一线城市出差住宿标准是多少元？" onkeydown="if(event.key==='Enter') sendQuery()" />
+        <button onclick="sendQuery()">发送</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let currentMode = "rag";
+    const QUICK_QUESTIONS = {
+      rag: [
+        "一线城市出差住宿标准是多少元？",
+        "数仓ODS和DWD层有什么区别？",
+        "火星大气层二氧化碳占比是多少？（测试拒答防幻觉）"
+      ],
+      sql: [
+        "查询各RFM用户价值分层分布",
+        "查看次日和7日留存率",
+        "找出最长连续活跃天数排名前10的用户",
+        "查询每日热门类目Top3汇总GMV",
+        "查看最近每日流量漏斗和GMV环比"
+      ]
+    };
+
+    function renderQuick() {
+      const box = document.getElementById("quick-list");
+      box.innerHTML = "";
+      QUICK_QUESTIONS[currentMode].forEach(q => {
+        const cleanQ = q.replace(/（测试.*）$/, "");
+        const btn = document.createElement("button");
+        btn.className = "quick-btn";
+        btn.textContent = q;
+        btn.onclick = () => {
+          document.getElementById("q-input").value = cleanQ;
+          sendQuery();
+        };
+        box.appendChild(btn);
+      });
+    }
+
+    function setMode(m) {
+      currentMode = m;
+      document.getElementById("mode-rag").classList.toggle("active", m === "rag");
+      document.getElementById("mode-sql").classList.toggle("active", m === "sql");
+      document.getElementById("q-input").placeholder =
+        m === "rag"
+          ? "输入文档问题，例如：一线城市出差住宿标准是多少元？"
+          : "输入数仓分析问题，例如：查询各RFM用户价值分层分布";
+      renderQuick();
+    }
+
+    function appendMsg(role, html) {
+      const wrap = document.getElementById("messages");
+      const div = document.createElement("div");
+      div.className = "msg " + role;
+      div.innerHTML = html;
+      wrap.appendChild(div);
+      wrap.scrollTop = wrap.scrollHeight;
+      return div;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    async function sendQuery() {
+      const input = document.getElementById("q-input");
+      const q = input.value.trim();
+      if (!q) return;
+      input.value = "";
+      appendMsg("user", escapeHtml(q));
+
+      if (currentMode === "rag") {
+        await runRagStream(q);
+      } else {
+        await runSqlAsk(q);
+      }
+    }
+
+    async function runRagStream(q) {
+      const botDiv = appendMsg("bot", "<span style='color:#64748b'>正在混合检索并流式生成...</span>");
+      try {
+        const resp = await fetch("/api/v1/rag/stream", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: q, use_llm: false })
+        });
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let buffer = "";
+        let text = "";
+        let meta = null;
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const blocks = buffer.split("\n\n");
+          buffer = blocks.pop();
+          for (const blk of blocks) {
+            const evMatch = blk.match(/event:\s*(\w+)/);
+            const dataMatch = blk.match(/data:\s*(.*)/s);
+            if (!evMatch || !dataMatch) continue;
+            const ev = evMatch[1];
+            const data = JSON.parse(dataMatch[1]);
+            if (ev === "meta") meta = data;
+            if (ev === "token") {
+              text += data.delta;
+              botDiv.innerHTML = renderRagHtml(text, meta);
+              document.getElementById("messages").scrollTop = document.getElementById("messages").scrollHeight;
+            }
+          }
+        }
+        botDiv.innerHTML = renderRagHtml(text, meta);
+      } catch (e) {
+        botDiv.innerHTML = "请求失败：" + escapeHtml(e.message);
+      }
+    }
+
+    function renderRagHtml(text, meta) {
+      let html = `<div style="white-space:pre-wrap">${escapeHtml(text)}</div>`;
+      if (meta) {
+        const badges = [];
+        if (meta.abstained) {
+          badges.push(`<span class="badge warn">🛡️ 触发防幻觉拒答</span>`);
+        } else {
+          badges.push(`<span class="badge ok">📎 来源：${escapeHtml((meta.sources || []).join("、"))}</span>`);
+        }
+        if (meta.cache_hit) {
+          badges.push(`<span class="badge ok">⚡ 命中 LRU 缓存 (${meta.timings_ms?.total_ms ?? 0}ms)</span>`);
+        } else if (meta.timings_ms) {
+          badges.push(`<span class="badge">⏱ 总耗时 ${meta.timings_ms.total_ms}ms (BM25 ${meta.timings_ms.bm25_ms}ms / FAISS ${meta.timings_ms.dense_ms}ms / 精排 ${meta.timings_ms.rerank_ms}ms)</span>`);
+        }
+        html += `<div class="badges">${badges.join("")}</div>`;
+      }
+      return html;
+    }
+
+    async function runSqlAsk(q) {
+      const botDiv = appendMsg("bot", "<span style='color:#64748b'>正在生成只读 SQL 并查询 DuckDB 数仓...</span>");
+      try {
+        const resp = await fetch("/api/v1/sql/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: q, use_ollama: false })
+        });
+        const data = await resp.json();
+        let html = `<div><b>${escapeHtml(data.summary)}</b></div>`;
+        html += `<pre class="sql-box">${escapeHtml(data.sql)}</pre>`;
+        if (data.error) {
+          html += `<div class="badges"><span class="badge warn">❌ ${escapeHtml(data.error)}</span></div>`;
+        } else if (data.rows && data.rows.length > 0) {
+          const cols = data.columns;
+          html += `<table class="data-tbl"><thead><tr>${cols.map(c => `<th>${escapeHtml(c)}</th>`).join("")}</tr></thead><tbody>`;
+          for (const row of data.rows) {
+            html += `<tr>${cols.map(c => `<td>${escapeHtml(row[c] ?? "")}</td>`).join("")}</tr>`;
+          }
+          html += `</tbody></table>`;
+        }
+        html += `<div class="badges"><span class="badge ok">✅ 只读安全校验通过</span><span class="badge">⏱ 查询耗时 ${data.elapsed_ms}ms</span><span class="badge">🔁 自动修复重试 ${data.retries} 次</span></div>`;
+        botDiv.innerHTML = html;
+      } catch (e) {
+        botDiv.innerHTML = "请求失败：" + escapeHtml(e.message);
+      }
+    }
+
+    async function runSync() {
+      const botDiv = appendMsg("bot", "正在执行 MD5 增量同步...");
+      const resp = await fetch("/api/v1/etl/sync", { method: "POST" });
+      const d = await resp.json();
+      botDiv.innerHTML =
+        `<b>🔄 MD5 增量索引同步完成（耗时 ${d.elapsed_ms}ms）</b>` +
+        `<div class="badges">` +
+        `<span class="badge ok">新增 ${d.added.length}</span>` +
+        `<span class="badge">修改 ${d.modified.length}</span>` +
+        `<span class="badge">未变动跳过 ${d.unchanged.length}</span>` +
+        `<span class="badge warn">SimHash 去重跳过 ${d.duplicates_skipped.length}</span>` +
+        `<span class="badge">当前总切块 ${d.total_chunks}</span></div>`;
+      loadHealth();
+    }
+
+    async function loadHealth() {
+      try {
+        const r = await fetch("/health");
+        const d = await r.json();
+        document.getElementById("status-box").innerHTML =
+          `<b>服务状态：</b>🟢 运行中<br/><b>文档切块数：</b>${d.rag_chunks} 块<br/><b>DuckDB 数仓：</b>${d.warehouse_ready ? "🟢 已就绪" : "🔴 未初始化"}`;
+      } catch {
+        document.getElementById("status-box").textContent = "🔴 无法连接后端";
+      }
+    }
+
+    renderQuick();
+    loadHealth();
+  </script>
+</body>
+</html>

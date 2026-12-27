@@ -10,5 +10,6 @@ data/index_manifest.json
 *.log
 docs/resume_v2_draft.md
 docs/*简历*
+docs/*面试*
 scripts/gen_resume_docx.py
 
