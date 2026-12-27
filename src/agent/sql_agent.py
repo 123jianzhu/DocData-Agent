@@ -23,6 +23,9 @@ _FORBIDDEN_SQL_RE = re.compile(
     re.IGNORECASE,
 )
 
+_GREETING_SET = {"你好", "您好", "hi", "hello", "嗨", "哈喽", "在吗", "谢谢", "感谢", "你是谁", "你能做什么"}
+_FUNNEL_HINTS = ("漏斗", "gmv", "dau", "环比", "每日", "趋势", "营收", "成交", "订单", "转化", "点击", "加购", "购买", "流量", "大盘")
+
 
 class UnsafeSQLError(ValueError):
     """拦截非法写操作或 SQL 注入语句时抛出。"""
@@ -108,8 +111,8 @@ class TextToSQLAgent:
         self.sql_generator = sql_generator
         self.schema_context = extract_schema_context(db_path)
 
-    def _rule_generate_sql(self, question: str) -> str:
-        """确定性高准确度业务 SQL 模板解析（离线或无 GPU 环境无缝演示）。"""
+    def _rule_generate_sql(self, question: str) -> Optional[str]:
+        """确定性高准确度业务 SQL 模板解析（仅在命中真实分析意图时生成 SQL，无关闲聊返回 None）。"""
         q = question.lower()
         if any(k in q for k in ("留存", "retention", "次日", "7日")):
             return (
@@ -132,11 +135,12 @@ class TextToSQLAgent:
                 "SELECT category_name, SUM(orders) AS total_orders, ROUND(SUM(gmv), 2) AS total_gmv "
                 "FROM ads_top_categories_daily GROUP BY category_name ORDER BY total_gmv DESC LIMIT 10"
             )
-        # 默认返回核心每日漏斗与 GMV 环比趋势
-        return (
-            "SELECT dt, dau, click_uv, cart_uv, buy_uv, gmv, click_to_buy_pct, dod_gmv_growth_pct "
-            "FROM ads_daily_funnel ORDER BY dt DESC LIMIT 10"
-        )
+        if any(k in q for k in _FUNNEL_HINTS):
+            return (
+                "SELECT dt, dau, click_uv, cart_uv, buy_uv, gmv, click_to_buy_pct, dod_gmv_growth_pct "
+                "FROM ads_daily_funnel ORDER BY dt DESC LIMIT 10"
+            )
+        return None
 
     def _ollama_generate_sql(self, question: str, prev_error: Optional[str] = None) -> str:
         repair_hint = (
@@ -164,6 +168,20 @@ class TextToSQLAgent:
 
     def ask(self, question: str) -> SQLAgentResult:
         t0 = time.perf_counter()
+
+        # 0. 前置意图拦截：打招呼或非查数请求直接友好引导，不误触发 SQL 查询
+        clean_q = re.sub(r"[？?！!。.,，\s]+", "", question.strip().lower())
+        if self.sql_generator is None and clean_q in _GREETING_SET:
+            return SQLAgentResult(
+                question=question,
+                sql="",
+                elapsed_ms=round((time.perf_counter() - t0) * 1000, 2),
+                summary=(
+                    "你好！我是 50 万行 DuckDB 电商数仓智能查数助手。"
+                    "你可以直接提问：每日流量漏斗与 GMV 环比、RFM 用户价值分层、次日/7日留存率、热门类目 Top-3 或最长连续活跃天数。"
+                ),
+            )
+
         last_err: Optional[str] = None
         last_sql = ""
 
@@ -177,6 +195,17 @@ class TextToSQLAgent:
                     raw_sql = self._rule_generate_sql(question)
             else:
                 raw_sql = self._rule_generate_sql(question)
+
+            if not raw_sql:
+                return SQLAgentResult(
+                    question=question,
+                    sql="",
+                    elapsed_ms=round((time.perf_counter() - t0) * 1000, 2),
+                    summary=(
+                        f"当前问题「{question}」未识别为数仓指标查询，未执行 SQL。"
+                        "如需查文档请切换左侧「文档知识库问答」，或尝试提问：RFM 分层 / 次日留存 / 热门类目 / 每日漏斗 GMV / 连续活跃天数。"
+                    ),
+                )
 
             try:
                 safe_sql = validate_readonly_sql(raw_sql)

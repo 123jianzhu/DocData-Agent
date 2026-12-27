@@ -114,6 +114,13 @@ class TestDocDataAgentEndToEnd(unittest.TestCase):
             self.assertIsNone(res.error)
             self.assertGreater(len(res.rows), 0)
 
+        # 闲聊或非数仓问题不应误触发 SQL 查询
+        for non_sql in ("你好", "今天天气怎么样"):
+            res = agent.ask(non_sql)
+            self.assertIsNone(res.error)
+            self.assertEqual(res.sql, "")
+            self.assertEqual(res.rows, [])
+
         # 模拟第 1 次生成写错列名 -> Agent 捕获 DuckDB 报错并自动修复成功
         def flaky_gen(question, schema, prev_err):
             if prev_err is None:

@@ -395,7 +395,9 @@
         });
         const data = await resp.json();
         let html = `<div><b>${escapeHtml(data.summary)}</b></div>`;
-        html += `<pre class="sql-box">${escapeHtml(data.sql)}</pre>`;
+        if (data.sql) {
+          html += `<pre class="sql-box">${escapeHtml(data.sql)}</pre>`;
+        }
         if (data.error) {
           html += `<div class="badges"><span class="badge warn">❌ ${escapeHtml(data.error)}</span></div>`;
         } else if (data.rows && data.rows.length > 0) {
@@ -406,7 +408,11 @@
           }
           html += `</tbody></table>`;
         }
-        html += `<div class="badges"><span class="badge ok">✅ 只读安全校验通过</span><span class="badge">⏱ 查询耗时 ${data.elapsed_ms}ms</span><span class="badge">🔁 自动修复重试 ${data.retries} 次</span></div>`;
+        if (data.sql && !data.error) {
+          html += `<div class="badges"><span class="badge ok">✅ 只读安全校验通过</span><span class="badge">⏱ 查询耗时 ${data.elapsed_ms}ms</span><span class="badge">🔁 自动修复重试 ${data.retries} 次</span></div>`;
+        } else if (!data.sql) {
+          html += `<div class="badges"><span class="badge">💬 意图拦截：未触发 SQL 查询 (${data.elapsed_ms}ms)</span></div>`;
+        }
         botDiv.innerHTML = html;
       } catch (e) {
         botDiv.innerHTML = "请求失败：" + escapeHtml(e.message);
